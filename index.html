@@ -15,12 +15,17 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Golos Text",system-ui,sans-serif}
 main{max-width:980px;margin:0 auto;padding:24px 16px}
 h1{font-size:1rem;margin:0;color:var(--mute);font-weight:600}
-#total{font-size:2.6rem;font-weight:800;margin:4px 0 20px;overflow-wrap:anywhere}
+#total{font-size:1.8rem;font-weight:800;margin:4px 0 20px;overflow-wrap:anywhere}
 #year{display:flex;align-items:center;gap:12px;margin-bottom:8px}
 #tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:20px}
 @media(min-width:760px){#tabs{grid-template-columns:repeat(6,1fr)}}
 #tabs button{padding:8px 2px;font-size:.85rem}
 #tabs button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips:empty{display:none}
+.chips button{font-size:.85rem;padding:6px 12px;border-radius:99px}
+.sums{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
+#plan{font-size:1.8rem;font-weight:800;margin:4px 0 20px;overflow-wrap:anywhere;color:var(--mute)}
 #counts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
 #counts div{border-radius:12px;padding:10px;font-size:.85rem;font-weight:600}
 #counts b{display:block;font-size:2rem}
@@ -43,7 +48,7 @@ h2{display:flex;justify-content:space-between;gap:8px;font-size:1rem;margin:24px
 .st .done[aria-pressed=true]{background:#1d7a42;border-color:#1d7a42;color:#fff}
 .st .fix[aria-pressed=true]{background:#f5c518;border-color:#f5c518;color:#221c00}
 .st .work[aria-pressed=true]{background:#c2322b;border-color:#c2322b;color:#fff}
-@media(min-width:760px){.row{grid-template-columns:1fr 1.4fr 1fr .8fr .8fr}}
+@media(min-width:760px){.row{grid-template-columns:1fr 1fr 1.4fr .8fr .8fr}}
 .acts button{font-size:.85rem;padding:4px 10px}
 #msg{color:var(--mute);margin:16px 0}
 footer{margin-top:24px;display:flex;align-items:center;gap:8px;color:var(--mute)}
@@ -54,14 +59,14 @@ footer select{width:auto}
 <main>
 <div id="year"><button type="button" id="prev" aria-label="Предыдущий год">‹</button><b id="y"></b><button type="button" id="next" aria-label="Следующий год">›</button></div>
 <nav id="tabs" aria-label="Месяцы"></nav>
-<h1>Сумма проектов за месяц</h1>
-<div id="total">0</div>
 <div id="counts"><div class="done">Выполнено<b id="n-done">0</b></div><div class="fix">На правках<b id="n-fix">0</b></div><div class="work">В работе<b id="n-work">0</b></div></div>
+<div class="sums"><div><h1>Сумма за выполненное</h1><div id="total">0</div></div><div><h1>Предполагаемая сумма</h1><div id="plan">0</div></div></div>
 <form id="f">
 <label class="wide">Клиент<input id="client" maxlength="120"></label>
+<div class="wide chips" id="clientChips"></div>
+<label class="wide">Тип ролика<input id="type" maxlength="60" placeholder="Выберите или впишите свой"></label>
+<div class="wide chips" id="typeChips"></div>
 <label class="wide">Название ролика<input id="name" required maxlength="120"></label>
-<label class="wide">Тип ролика<input id="type" maxlength="60" list="types" placeholder="Выберите или впишите свой"></label>
-<datalist id="types"><option>Reels / Shorts<option>YouTube<option>Реклама<option>Интервью<option>Свадьба</datalist>
 <label>Стоимость<input id="price" type="number" min="0" step="0.01" inputmode="decimal" required></label>
 <label>Дата публикации<input id="date" type="date" required></label>
 <div class="wide"><button class="main" id="save" disabled>Добавить проект</button> <button type="button" id="cancel" hidden>Отмена</button></div>
@@ -79,10 +84,19 @@ try{$("cur").value=localStorage.getItem("cur")||"zł"}catch(e){}
 const money=n=>n.toLocaleString("ru-RU",{maximumFractionDigits:2})+" "+$("cur").value;
 function el(tag,text,parent){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(parent)parent.append(e);return e}
 function btn(text,parent,fn){const b=el("button",text,parent);b.type="button";b.onclick=fn}
+function chips(box,values,input){
+  $(box).textContent="";
+  for(const v of values)btn(v,$(box),()=>{$(input).value=v});
+}
 function render(){
+  const used={};
+  for(const p of items){const c=(p.client||"").trim();if(c)used[c]=(used[c]||0)+1}
+  chips("clientChips",Object.keys(used).sort((a,b)=>used[b]-used[a]).slice(0,6),"client");
+  chips("typeChips",["Выпуск","Reels","Shorts","История","Галерея"],"type");
   const sum=a=>a.reduce((s,p)=>s+(Number(p.price)||0),0);
   const shown=items.filter(p=>String(p.date).startsWith(view));
-  $("total").textContent=money(sum(shown));
+  $("total").textContent=money(sum(shown.filter(p=>p.status==="done")));
+  $("plan").textContent=money(sum(shown.filter(p=>["done","fix","work"].includes(p.status))));
   for(const k of ["done","fix","work"])$("n-"+k).textContent=shown.filter(p=>p.status===k).length;
   $("y").textContent=view.slice(0,4);
   $("tabs").textContent="";
@@ -95,10 +109,10 @@ function render(){
     const h=el("h2",null,$("list"));
     const d=new Date(m+"-01T12:00");
     el("span",isNaN(d)?"Без даты":d.toLocaleDateString("ru-RU",{month:"long",year:"numeric"}),h);
-    el("span",money(sum(a)),h);
+    el("span",money(sum(a.filter(p=>p.status==="done"))),h);
     for(const p of a){
       const r=el("div",null,$("list"));r.className="row";
-      for(const [label,value] of [["Клиент",p.client||"—"],["Название ролика",p.name],["Тип ролика",p.type||"—"],["Стоимость",money(Number(p.price)||0)],["Публикация",String(p.date).split("-").reverse().join(".")]]){
+      for(const [label,value] of [["Клиент",p.client||"—"],["Тип ролика",p.type||"—"],["Название ролика",p.name],["Стоимость",money(Number(p.price)||0)],["Публикация",String(p.date).split("-").reverse().join(".")]]){
         const c=el("div",null,r);el("small",label,c);el("span",value,c);
       }
       const st=el("div",null,r);st.className="st";
