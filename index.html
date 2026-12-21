@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Мои монтажи</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef0f4;--card:#fff;--ink:#1b1e2b;--mute:#666b7d;--line:#d5d8e2;--acc:#5b45d6;--on:#fff;box-sizing:border-box;color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171923;--card:#21242f;--ink:#eceef5;--mute:#a0a5b8;--line:#353949;--acc:#a795ff;--on:#171923;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#171923;--card:#21242f;--ink:#eceef5;--mute:#a0a5b8;--line:#353949;--acc:#a795ff;--on:#171923;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Golos Text",system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 16px}
+h1{font-size:1rem;margin:0;color:var(--mute);font-weight:600}
+#total{font-size:2.6rem;font-weight:800;margin:4px 0 20px;overflow-wrap:anywhere}
+#year{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+#tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:20px}
+@media(min-width:760px){#tabs{grid-template-columns:repeat(6,1fr)}}
+#tabs button{padding:8px 2px;font-size:.85rem}
+#tabs button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:600}
+#counts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
+#counts div{border-radius:12px;padding:10px;font-size:.85rem;font-weight:600}
+#counts b{display:block;font-size:2rem}
+#counts .done{background:#1d7a42;color:#fff}
+#counts .fix{background:#f5c518;color:#221c00}
+#counts .work{background:#c2322b;color:#fff}
+form{background:var(--card);border-radius:14px;padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{display:grid;gap:4px;font-size:.85rem;color:var(--mute);min-width:0}
+.wide{grid-column:1/-1}
+input,select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;width:100%;min-width:0}
+button{cursor:pointer;width:auto}
+.main{background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:600}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+h2{display:flex;justify-content:space-between;gap:8px;font-size:1rem;margin:24px 0 8px;border-bottom:3px solid var(--acc);padding-bottom:6px}
+.row{background:var(--card);border-radius:10px;padding:12px;margin-bottom:8px;display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+.row div{min-width:0;overflow-wrap:anywhere}
+.row small{display:block;color:var(--mute)}
+.row .acts,.row .st{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
+.st button[aria-pressed=true]{font-weight:600}
+.st .done[aria-pressed=true]{background:#1d7a42;border-color:#1d7a42;color:#fff}
+.st .fix[aria-pressed=true]{background:#f5c518;border-color:#f5c518;color:#221c00}
+.st .work[aria-pressed=true]{background:#c2322b;border-color:#c2322b;color:#fff}
+@media(min-width:760px){.row{grid-template-columns:1fr 1.4fr 1fr .8fr .8fr}}
+.acts button{font-size:.85rem;padding:4px 10px}
+#msg{color:var(--mute);margin:16px 0}
+footer{margin-top:24px;display:flex;align-items:center;gap:8px;color:var(--mute)}
+footer select{width:auto}
+</style>
+</head>
+<body>
+<main>
+<div id="year"><button type="button" id="prev" aria-label="Предыдущий год">‹</button><b id="y"></b><button type="button" id="next" aria-label="Следующий год">›</button></div>
+<nav id="tabs" aria-label="Месяцы"></nav>
+<h1>Сумма проектов за месяц</h1>
+<div id="total">0</div>
+<div id="counts"><div class="done">Выполнено<b id="n-done">0</b></div><div class="fix">На правках<b id="n-fix">0</b></div><div class="work">В работе<b id="n-work">0</b></div></div>
+<form id="f">
+<label class="wide">Клиент<input id="client" maxlength="120"></label>
+<label class="wide">Название ролика<input id="name" required maxlength="120"></label>
+<label class="wide">Тип ролика<input id="type" maxlength="60" list="types" placeholder="Выберите или впишите свой"></label>
+<datalist id="types"><option>Reels / Shorts<option>YouTube<option>Реклама<option>Интервью<option>Свадьба</datalist>
+<label>Стоимость<input id="price" type="number" min="0" step="0.01" inputmode="decimal" required></label>
+<label>Дата публикации<input id="date" type="date" required></label>
+<div class="wide"><button class="main" id="save" disabled>Добавить проект</button> <button type="button" id="cancel" hidden>Отмена</button></div>
+</form>
+<p id="msg" role="status">Загружаю проекты…</p>
+<div id="list"></div>
+<footer><label for="cur">Валюта</label><select id="cur"><option>zł</option><option>$</option><option>€</option><option>₽</option><option>₴</option></select></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let items=[],editing=null,asking=null,store=null,view=new Date().toLocaleDateString("sv").slice(0,7);
+const MONTHS=["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"];
+function shift(n){view=(Number(view.slice(0,4))+n)+view.slice(4);render()}
+try{$("cur").value=localStorage.getItem("cur")||"zł"}catch(e){}
+const money=n=>n.toLocaleString("ru-RU",{maximumFractionDigits:2})+" "+$("cur").value;
+function el(tag,text,parent){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(parent)parent.append(e);return e}
+function btn(text,parent,fn){const b=el("button",text,parent);b.type="button";b.onclick=fn}
+function render(){
+  const sum=a=>a.reduce((s,p)=>s+(Number(p.price)||0),0);
+  const shown=items.filter(p=>String(p.date).startsWith(view));
+  $("total").textContent=money(sum(shown));
+  for(const k of ["done","fix","work"])$("n-"+k).textContent=shown.filter(p=>p.status===k).length;
+  $("y").textContent=view.slice(0,4);
+  $("tabs").textContent="";
+  MONTHS.forEach((label,i)=>{const key=view.slice(0,5)+String(i+1).padStart(2,"0");const b=el("button",label,$("tabs"));b.type="button";b.setAttribute("aria-pressed",key===view);b.onclick=()=>{view=key;render()}});
+  $("list").textContent="";
+  $("msg").textContent=shown.length?"":"В этом месяце проектов нет. Добавьте проект в форме выше.";
+  const months={};
+  [...shown].sort((a,b)=>String(b.date).localeCompare(String(a.date))).forEach(p=>(months[String(p.date).slice(0,7)]??=[]).push(p));
+  for(const [m,a] of Object.entries(months)){
+    const h=el("h2",null,$("list"));
+    const d=new Date(m+"-01T12:00");
+    el("span",isNaN(d)?"Без даты":d.toLocaleDateString("ru-RU",{month:"long",year:"numeric"}),h);
+    el("span",money(sum(a)),h);
+    for(const p of a){
+      const r=el("div",null,$("list"));r.className="row";
+      for(const [label,value] of [["Клиент",p.client||"—"],["Название ролика",p.name],["Тип ролика",p.type||"—"],["Стоимость",money(Number(p.price)||0)],["Публикация",String(p.date).split("-").reverse().join(".")]]){
+        const c=el("div",null,r);el("small",label,c);el("span",value,c);
+      }
+      const st=el("div",null,r);st.className="st";
+      for(const [key,label] of [["done","Выполнен"],["fix","На правках"],["work","В работе"]]){
+        const b=el("button",label,st);b.type="button";b.className=key;b.setAttribute("aria-pressed",p.status===key);
+        b.onclick=async()=>{const {id,...d}=p;try{await store.put(id,{...d,status:key})}catch(e){$("msg").textContent="Не удалось сохранить статус. Попробуйте ещё раз."}};
+      }
+      const acts=el("div",null,r);acts.className="acts";
+      if(asking===p.id){
+        btn("Да, удалить",acts,()=>remove(p.id));
+        btn("Оставить",acts,()=>{asking=null;render()});
+      }else{
+        btn("Изменить",acts,()=>{editing=p.id;$("client").value=p.client||"";$("type").value=p.type||"";$("name").value=p.name;$("price").value=p.price;$("date").value=p.date;$("save").textContent="Сохранить";$("cancel").hidden=false;$("client").focus()});
+        btn("Удалить",acts,()=>{asking=p.id;render()});
+      }
+    }
+  }
+}
+function reset(){editing=null;$("f").reset();$("save").textContent="Добавить проект";$("cancel").hidden=true}
+async function remove(id){
+  try{await store.remove(id);if(editing===id)reset()}catch(e){$("msg").textContent="Не удалось удалить. Попробуйте ещё раз."}
+}
+$("prev").onclick=()=>shift(-1);
+$("next").onclick=()=>shift(1);
+$("cancel").onclick=reset;
+$("cur").onchange=()=>{try{localStorage.setItem("cur",$("cur").value)}catch(e){}render()};
+$("f").onsubmit=async e=>{
+  e.preventDefault();
+  const name=$("name").value.trim();if(!name||!store)return;
+  const id=editing||"p"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  $("save").disabled=true;
+  try{await store.put(id,{client:$("client").value.trim(),name,type:$("type").value.trim(),price:Number($("price").value),date:$("date").value,status:items.find(p=>p.id===id)?.status||"work"});view=$("date").value.slice(0,7);reset();render()}
+  catch(err){$("msg").textContent="Не удалось сохранить. Попробуйте ещё раз."}
+  $("save").disabled=false;
+};
+function local(){
+  try{items=JSON.parse(localStorage.getItem("projects"))||[]}catch(e){}
+  const keep=()=>{try{localStorage.setItem("projects",JSON.stringify(items))}catch(e){throw e}finally{render()}};
+  store={put:async(id,d)=>{items=items.filter(p=>p.id!==id).concat({...d,id});keep()},remove:async id=>{items=items.filter(p=>p.id!==id);keep()}};
+  $("save").disabled=false;render();
+}
+const tg=window.Telegram?.WebApp;
+function cloud(method,...args){return new Promise((ok,no)=>tg.CloudStorage[method](...args,(e,v)=>e?no(e):ok(v)))}
+(async()=>{
+  if(!tg?.initData)return local();
+  tg.ready();tg.expand();
+  document.documentElement.dataset.theme=tg.colorScheme;
+  try{
+    const keys=await cloud("getKeys");
+    const data=keys.length?await cloud("getItems",keys):{};
+    items=Object.entries(data).map(([id,v])=>({...JSON.parse(v),id}));
+    store={
+      put:async(id,d)=>{await cloud("setItem",id,JSON.stringify(d));items=items.filter(p=>p.id!==id).concat({...d,id});render()},
+      remove:async id=>{await cloud("removeItem",id);items=items.filter(p=>p.id!==id);render()}
+    };
+    $("save").disabled=false;render();
+  }catch(e){$("msg").textContent="Не удалось загрузить проекты. Закройте приложение и откройте снова."}
+})();
+</script>
+</body>
+</html>
