@@ -111,12 +111,17 @@ function chips(box,values,input){
 let picked="work";
 const today=()=>new Date().toLocaleDateString("sv");
 const monthOf=p=>p.status==="done"&&p.date?p.date.slice(0,7):p.month||String(p.date||"").slice(0,7)||view;
+let autoDate="";
+function defaultDate(){
+  const last=new Date(Number(view.slice(0,4)),Number(view.slice(5)),0).getDate();
+  return view+"-"+String(Math.min(Number(today().slice(8)),last)).padStart(2,"0");
+}
 function pick(k){
   picked=k;
   for(const b of $("pick").children)b.setAttribute("aria-pressed",b.className===k);
   const done=k==="done";
   $("dateBox").hidden=!done;$("date").required=done;
-  if(done&&!$("date").value)$("date").value=today();
+  if(done&&!$("date").value)$("date").value=autoDate=defaultDate();
 }
 for(const b of $("pick").children)b.onclick=()=>pick(b.className);
 pick("work");
@@ -125,6 +130,7 @@ function edit(p,status){
   pick(status||p.status||"work");$("save").textContent="Сохранить";$("cancel").hidden=false;
 }
 function render(){
+  if(!editing&&autoDate&&$("date").value===autoDate)$("date").value=autoDate=defaultDate();
   const used={};
   for(const p of items){const c=(p.client||"").trim();if(c)used[c]=(used[c]||0)+1}
   chips("clientChips",Object.keys(used).sort((a,b)=>used[b]-used[a]).slice(0,6),"client");
