@@ -26,8 +26,17 @@ h1{font-size:1rem;margin:0;color:var(--mute);font-weight:600}
 .chips button{font-size:.85rem;padding:6px 12px;border-radius:99px}
 .sums{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
 #plan{font-size:1.8rem;font-weight:800;margin:4px 0 20px;overflow-wrap:anywhere;color:var(--mute)}
+[hidden]{display:none!important}
+#pick{display:flex;flex-wrap:wrap;gap:8px}
+.row .foot{grid-column:1/-1;display:flex;align-items:center;gap:12px}
+.foot>div{flex:1;display:flex;flex-direction:column;gap:8px}
+.foot .pay{flex:none;width:76px;height:76px;padding:0;font-size:2.4rem;font-weight:600}
+.foot .pay[aria-pressed=true]{background:#1d7a42;border-color:#1d7a42;color:#fff}
+.acts .icon{display:flex;padding:7px 14px;color:var(--mute)}
+#rep{margin-top:24px}
+#text{width:100%;margin:12px 0 8px;font:inherit;font-size:.9rem;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px}
 #counts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
-#counts div{border-radius:12px;padding:10px;font-size:.85rem;font-weight:600}
+#counts button{width:100%;border:0;text-align:left;border-radius:12px;padding:10px;font-size:.85rem;font-weight:600}
 #counts b{display:block;font-size:2rem}
 #counts .done{background:#1d7a42;color:#fff}
 #counts .fix{background:#f5c518;color:#221c00}
@@ -59,8 +68,8 @@ footer select{width:auto}
 <main>
 <div id="year"><button type="button" id="prev" aria-label="Предыдущий год">‹</button><b id="y"></b><button type="button" id="next" aria-label="Следующий год">›</button></div>
 <nav id="tabs" aria-label="Месяцы"></nav>
-<div id="counts"><div class="done">Выполнено<b id="n-done">0</b></div><div class="fix">На правках<b id="n-fix">0</b></div><div class="work">В работе<b id="n-work">0</b></div></div>
-<div class="sums"><div><h1>Сумма за выполненное</h1><div id="total">0</div></div><div><h1>Предполагаемая сумма</h1><div id="plan">0</div></div></div>
+<div id="counts"><button type="button" class="done" data-go="done">Выполнено<b id="n-done">0</b></button><button type="button" class="fix" data-go="fix">На правках<b id="n-fix">0</b></button><button type="button" class="work" data-go="work">В работе<b id="n-work">0</b></button></div>
+<div class="sums"><div><h1>Оплачено</h1><div id="total">0</div></div><div><h1>Предполагаемая сумма</h1><div id="plan">0</div></div></div>
 <form id="f">
 <label class="wide">Клиент<input id="client" maxlength="120"></label>
 <div class="wide chips" id="clientChips"></div>
@@ -68,34 +77,61 @@ footer select{width:auto}
 <div class="wide chips" id="typeChips"></div>
 <label class="wide">Название ролика<input id="name" required maxlength="120"></label>
 <label>Стоимость<input id="price" type="number" min="0" step="0.01" inputmode="decimal" required></label>
-<label>Дата публикации<input id="date" type="date" required></label>
+<div class="wide st" id="pick" role="group" aria-label="Статус"><button type="button" class="done">Выполнен</button><button type="button" class="fix">На правках</button><button type="button" class="work">В работе</button></div>
+<label id="dateBox" hidden>Дата публикации<input id="date" type="date"></label>
 <div class="wide"><button class="main" id="save" disabled>Добавить проект</button> <button type="button" id="cancel" hidden>Отмена</button></div>
 </form>
 <p id="msg" role="status">Загружаю проекты…</p>
 <div id="list"></div>
-<footer><label for="cur">Валюта</label><select id="cur"><option>zł</option><option>$</option><option>€</option><option>₽</option><option>₴</option></select></footer>
+<section id="rep">
+<button type="button" class="main" id="make">Отчёт за месяц</button>
+<div id="box" hidden><textarea id="text" rows="12" readonly aria-label="Текст отчёта"></textarea>
+<button type="button" id="copy">Скопировать</button> <button type="button" id="file">Сохранить .txt</button>
+<p id="note" role="status"></p></div>
+</section>
 </main>
 <script>
 const $=id=>document.getElementById(id);
 let items=[],editing=null,asking=null,store=null,view=new Date().toLocaleDateString("sv").slice(0,7);
 const MONTHS=["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"];
 function shift(n){view=(Number(view.slice(0,4))+n)+view.slice(4);render()}
-try{$("cur").value=localStorage.getItem("cur")||"zł"}catch(e){}
-const money=n=>n.toLocaleString("ru-RU",{maximumFractionDigits:2})+" "+$("cur").value;
+const money=n=>n.toLocaleString("ru-RU",{maximumFractionDigits:2})+" ₽";
 function el(tag,text,parent){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(parent)parent.append(e);return e}
-function btn(text,parent,fn){const b=el("button",text,parent);b.type="button";b.onclick=fn}
+function btn(text,parent,fn){const b=el("button",text,parent);b.type="button";b.onclick=fn;return b}
+const PEN='<path d="M4 20l1-4L16 5l3 3L8 19z M14 7l3 3"/>',BIN='<path d="M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13"/>';
+function icon(b,label,paths){b.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths+'</svg>';b.className="icon";b.title=label;b.setAttribute("aria-label",label)}
+const PRICES={"выпуск":4500,"рилс":1500,"шортс":1500,"reels":1500,"shorts":1500,"история":1500,"галерея":1500};
+const rus=t=>String(t||"").replace(/reels/gi,"Рилс").replace(/shorts/gi,"Шортс");
+function autoPrice(){const n=PRICES[$("type").value.trim().toLowerCase()];if(n)$("price").value=n}
+$("type").onchange=autoPrice;
 function chips(box,values,input){
   $(box).textContent="";
-  for(const v of values)btn(v,$(box),()=>{$(input).value=v});
+  for(const v of values)btn(v,$(box),()=>{$(input).value=v;if(input==="type")autoPrice()});
+}
+let picked="work";
+const today=()=>new Date().toLocaleDateString("sv");
+const monthOf=p=>p.status==="done"&&p.date?p.date.slice(0,7):p.month||String(p.date||"").slice(0,7)||view;
+function pick(k){
+  picked=k;
+  for(const b of $("pick").children)b.setAttribute("aria-pressed",b.className===k);
+  const done=k==="done";
+  $("dateBox").hidden=!done;$("date").required=done;
+  if(done&&!$("date").value)$("date").value=today();
+}
+for(const b of $("pick").children)b.onclick=()=>pick(b.className);
+pick("work");
+function edit(p,status){
+  editing=p.id;$("client").value=p.client||"";$("type").value=rus(p.type);$("name").value=p.name;$("price").value=p.price;$("date").value=p.date||"";
+  pick(status||p.status||"work");$("save").textContent="Сохранить";$("cancel").hidden=false;
 }
 function render(){
   const used={};
   for(const p of items){const c=(p.client||"").trim();if(c)used[c]=(used[c]||0)+1}
   chips("clientChips",Object.keys(used).sort((a,b)=>used[b]-used[a]).slice(0,6),"client");
-  chips("typeChips",["Выпуск","Reels","Shorts","История","Галерея"],"type");
+  chips("typeChips",["Выпуск","Рилс","Шортс","История","Галерея"],"type");
   const sum=a=>a.reduce((s,p)=>s+(Number(p.price)||0),0);
-  const shown=items.filter(p=>String(p.date).startsWith(view));
-  $("total").textContent=money(sum(shown.filter(p=>p.status==="done")));
+  const shown=items.filter(p=>monthOf(p)===view);
+  $("total").textContent=money(sum(shown.filter(p=>p.paid)));
   $("plan").textContent=money(sum(shown.filter(p=>["done","fix","work"].includes(p.status))));
   for(const k of ["done","fix","work"])$("n-"+k).textContent=shown.filter(p=>p.status===k).length;
   $("y").textContent=view.slice(0,4);
@@ -104,47 +140,77 @@ function render(){
   $("list").textContent="";
   $("msg").textContent=shown.length?"":"В этом месяце проектов нет. Добавьте проект в форме выше.";
   const months={};
-  [...shown].sort((a,b)=>String(b.date).localeCompare(String(a.date))).forEach(p=>(months[String(p.date).slice(0,7)]??=[]).push(p));
+  [...shown].sort((a,b)=>!!b.paid-!!a.paid||(a.paid?String(a.date||"9999").localeCompare(String(b.date||"9999")):({done:0,fix:1,work:2}[a.status]??3)-({done:0,fix:1,work:2}[b.status]??3)||String(b.date||"").localeCompare(String(a.date||"")))).forEach(p=>(months[monthOf(p)]??=[]).push(p));
   for(const [m,a] of Object.entries(months)){
     const h=el("h2",null,$("list"));
     const d=new Date(m+"-01T12:00");
     el("span",isNaN(d)?"Без даты":d.toLocaleDateString("ru-RU",{month:"long",year:"numeric"}),h);
-    el("span",money(sum(a.filter(p=>p.status==="done"))),h);
+    el("span",money(sum(a.filter(p=>p.paid))),h);
     for(const p of a){
-      const r=el("div",null,$("list"));r.className="row";
-      for(const [label,value] of [["Клиент",p.client||"—"],["Тип ролика",p.type||"—"],["Название ролика",p.name],["Стоимость",money(Number(p.price)||0)],["Публикация",String(p.date).split("-").reverse().join(".")]]){
+      const r=el("div",null,$("list"));r.className="row";r.dataset.status=p.status;r.dataset.paid=p.paid?1:0;
+      for(const [label,value] of [["Клиент",p.client||"—"],["Тип ролика",rus(p.type)||"—"],["Название ролика",p.name],["Стоимость",money(Number(p.price)||0)]]){
         const c=el("div",null,r);el("small",label,c);el("span",value,c);
       }
-      const st=el("div",null,r);st.className="st";
+      if(p.status==="done"&&p.date){const pub=el("div",null,r);el("small","Публикация",pub);el("span",p.date.split("-").reverse().join("."),pub)}
+      const foot=el("div",null,r);foot.className="foot";const left=el("div",null,foot);
+      const pay=el("button","₽",foot);pay.type="button";pay.className="pay";pay.title="Оплачено";pay.setAttribute("aria-label","Оплачено");pay.setAttribute("aria-pressed",!!p.paid);
+      pay.onclick=async()=>{const {id,...d}=p;try{await store.put(id,{...d,month:monthOf(p),paid:!p.paid})}catch(e){$("msg").textContent="Не удалось сохранить оплату. Попробуйте ещё раз."}};
+      const st=el("div",null,left);st.className="st";
       for(const [key,label] of [["done","Выполнен"],["fix","На правках"],["work","В работе"]]){
         const b=el("button",label,st);b.type="button";b.className=key;b.setAttribute("aria-pressed",p.status===key);
-        b.onclick=async()=>{const {id,...d}=p;try{await store.put(id,{...d,status:key})}catch(e){$("msg").textContent="Не удалось сохранить статус. Попробуйте ещё раз."}};
+        b.onclick=async()=>{if(key==="done"&&!p.date){edit(p,"done");$("date").focus();return}const {id,...d}=p;try{await store.put(id,{...d,status:key,month:monthOf({...p,status:key,month:monthOf(p)})})}catch(e){$("msg").textContent="Не удалось сохранить статус. Попробуйте ещё раз."}};
       }
-      const acts=el("div",null,r);acts.className="acts";
+      const acts=el("div",null,left);acts.className="acts";
       if(asking===p.id){
         btn("Да, удалить",acts,()=>remove(p.id));
         btn("Оставить",acts,()=>{asking=null;render()});
       }else{
-        btn("Изменить",acts,()=>{editing=p.id;$("client").value=p.client||"";$("type").value=p.type||"";$("name").value=p.name;$("price").value=p.price;$("date").value=p.date;$("save").textContent="Сохранить";$("cancel").hidden=false;$("client").focus()});
-        btn("Удалить",acts,()=>{asking=p.id;render()});
+        icon(btn("",acts,()=>{edit(p);$("client").focus()}),"Изменить",PEN);
+        icon(btn("",acts,()=>{asking=p.id;render()}),"Удалить",BIN);
       }
     }
   }
 }
-function reset(){editing=null;$("f").reset();$("save").textContent="Добавить проект";$("cancel").hidden=true}
+function reset(){editing=null;$("f").reset();pick("work");$("save").textContent="Добавить проект";$("cancel").hidden=true}
 async function remove(id){
   try{await store.remove(id);if(editing===id)reset()}catch(e){$("msg").textContent="Не удалось удалить. Попробуйте ещё раз."}
 }
+const ru=d=>String(d||"").split("-").reverse().join(".");
+let fileName="";
+$("make").onclick=()=>{
+  const done=items.filter(p=>p.status==="done"&&!p.paid&&monthOf(p)===view).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  $("text").value=done.length?done.map(p=>(p.client||"Без клиента")+" — "+[rus(p.type)||"Без типа",p.name,ru(p.date).slice(0,5)].join(" ")).join("\n"):"Неоплаченных выполненных работ нет.";
+  fileName="otchet-"+view+".txt";$("note").textContent="";$("box").hidden=false;
+};
+$("copy").onclick=async()=>{
+  try{await navigator.clipboard.writeText($("text").value)}
+  catch(e){$("text").select();if(!document.execCommand("copy")){$("note").textContent="Выделите текст и скопируйте вручную.";return}}
+  $("note").textContent="Отчёт скопирован.";
+};
+$("file").onclick=async()=>{
+  const file=new File(["\ufeff"+$("text").value],fileName,{type:"text/plain"});
+  if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e.name==="AbortError")return}}
+  const a=el("a");a.href=URL.createObjectURL(file);a.download=fileName;document.body.append(a);a.click();a.remove();
+  $("note").textContent="Если файл не появился, нажмите «Скопировать».";
+};
+for(const b of $("counts").children)b.onclick=()=>{
+  const q='.row[data-status="'+b.dataset.go+'"]';
+  const row=document.querySelector(q+'[data-paid="0"]')||document.querySelector(q);
+  if(row)row.scrollIntoView({behavior:"smooth",block:"start"});
+  else $("msg").textContent="В этом месяце таких проектов нет.";
+  if(!row)$("msg").scrollIntoView({behavior:"smooth",block:"center"});
+};
 $("prev").onclick=()=>shift(-1);
 $("next").onclick=()=>shift(1);
 $("cancel").onclick=reset;
-$("cur").onchange=()=>{try{localStorage.setItem("cur",$("cur").value)}catch(e){}render()};
 $("f").onsubmit=async e=>{
   e.preventDefault();
   const name=$("name").value.trim();if(!name||!store)return;
   const id=editing||"p"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   $("save").disabled=true;
-  try{await store.put(id,{client:$("client").value.trim(),name,type:$("type").value.trim(),price:Number($("price").value),date:$("date").value,status:items.find(p=>p.id===id)?.status||"work"});view=$("date").value.slice(0,7);reset();render()}
+  const old=items.find(p=>p.id===id);
+  const month=picked==="done"?$("date").value.slice(0,7):old?monthOf(old):view;
+  try{await store.put(id,{client:$("client").value.trim(),name,type:$("type").value.trim(),price:Number($("price").value),date:$("date").value,status:picked,month,paid:!!old?.paid});view=month;reset();render()}
   catch(err){$("msg").textContent="Не удалось сохранить. Попробуйте ещё раз."}
   $("save").disabled=false;
 };
